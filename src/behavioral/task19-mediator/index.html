@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>University Chat</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        background: #fff;
+        color: #000;
+        font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+        padding: 48px 16px;
+    }
+    main { max-width: 1040px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 32px; }
+    h1 { font-size: 20px; letter-spacing: .2em; font-weight: 700; }
+    header span { font-size: 12px; color: #777; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .student { border: 1px solid #000; display: flex; flex-direction: column; height: 420px; }
+    .student h2 { font-size: 13px; letter-spacing: .15em; text-transform: uppercase; padding: 10px 14px; border-bottom: 1px solid #000; display: flex; justify-content: space-between; }
+    .student h2 small { color: #777; font-weight: 400; letter-spacing: 0; }
+    .messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { max-width: 85%; padding: 6px 10px; border: 1px solid #000; word-wrap: break-word; }
+    .msg.out { align-self: flex-end; background: #000; color: #fff; }
+    .msg.in { align-self: flex-start; }
+    .msg b { display: block; font-size: 11px; font-weight: 400; color: #777; }
+    .empty { color: #aaa; font-size: 12px; margin: auto; }
+    form { display: flex; border-top: 1px solid #000; }
+    input { flex: 1; min-width: 0; border: 0; padding: 12px 14px; font: inherit; color: #000; background: #fff; outline: none; }
+    button { border: 0; border-left: 1px solid #000; background: #000; color: #fff; font: inherit; padding: 0 16px; cursor: pointer; }
+    button:hover { background: #fff; color: #000; }
+    .log { margin-top: 32px; border-top: 1px solid #000; padding-top: 12px; }
+    .log h3 { font-size: 12px; letter-spacing: .2em; margin-bottom: 8px; }
+    .log ol { list-style: none; font-size: 12px; color: #555; max-height: 140px; overflow-y: auto; }
+    @media (max-width: 760px) {
+        body { padding: 24px 16px; }
+        .grid { grid-template-columns: 1fr; }
+        .student { height: 320px; }
+        header { flex-direction: column; gap: 4px; }
+    }
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>UNIVERSITY CHAT</h1>
+        <span>Mediator pattern · Task 19</span>
+    </header>
+    <div class="grid" id="grid"></div>
+    <section class="log">
+        <h3>MEDIATOR JURNALI</h3>
+        <ol id="log"></ol>
+    </section>
+</main>
+
+<script>
+    class UniversityChat {
+        constructor(onRoute) {
+            this.users = [];
+            this.onRoute = onRoute;
+        }
+
+        addUser(user) {
+            this.users.push(user);
+        }
+
+        sendMessage(message, sender) {
+            const receivers = this.users.filter(user => user !== sender);
+            receivers.forEach(user => user.receiveMessage(message, sender));
+            this.onRoute(sender, receivers);
+        }
+    }
+
+    class Student {
+        constructor(name, chat, view) {
+            this.name = name;
+            this.chat = chat;
+            this.view = view;
+            chat.addUser(this);
+        }
+
+        getName() {
+            return this.name;
+        }
+
+        sendMessage(message) {
+            this.view.add("out", "Siz", message);
+            this.chat.sendMessage(message, this);
+        }
+
+        receiveMessage(message, from) {
+            this.view.add("in", from.getName(), message);
+        }
+    }
+
+    function createView(name) {
+        const box = document.createElement("section");
+        box.className = "student";
+        box.innerHTML = `
+            <h2>${name}<small>Student</small></h2>
+            <div class="messages"><p class="empty">Xabarlar yo'q</p></div>
+            <form><input placeholder="Xabar yozing..." autocomplete="off"><button>→</button></form>`;
+        document.getElementById("grid").append(box);
+        const list = box.querySelector(".messages");
+        return {
+            form: box.querySelector("form"),
+            input: box.querySelector("input"),
+            add(type, author, text) {
+                list.querySelector(".empty")?.remove();
+                const msg = document.createElement("div");
+                msg.className = `msg ${type}`;
+                const label = document.createElement("b");
+                label.textContent = author;
+                msg.append(label, text);
+                list.append(msg);
+                list.scrollTop = list.scrollHeight;
+            },
+        };
+    }
+
+    const log = document.getElementById("log");
+    const chat = new UniversityChat((sender, receivers) => {
+        const item = document.createElement("li");
+        const time = new Date().toLocaleTimeString("en-GB");
+        item.textContent = `${time}  ${sender.getName()} → UniversityChat → ${receivers.map(r => r.getName()).join(", ")}`;
+        log.prepend(item);
+    });
+
+    ["Ali", "Vali", "Gulnoza"].forEach(name => {
+        const view = createView(name);
+        const student = new Student(name, chat, view);
+        view.form.addEventListener("submit", event => {
+            event.preventDefault();
+            const text = view.input.value.trim();
+            if (!text) return;
+            student.sendMessage(text);
+            view.input.value = "";
+        });
+    });
+</script>
+</body>
+</html>
